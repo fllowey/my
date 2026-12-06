@@ -2,12 +2,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'шаблон');
 const output = path.join(root, 'docs');
 fs.mkdirSync(path.join(output, 'assets'), {recursive: true});
 const publicFiles = ['index.html', 'services.html', 'service.html', 'works.html', 'contacts.html', 'styles.css', 'app.js', 'admin.css', 'assets/favicon.svg'];
-for (const file of publicFiles) fs.copyFileSync(path.join(source, file), path.join(output, file));
+const appVersion = crypto.createHash('sha256').update(fs.readFileSync(path.join(source, 'app.js'))).digest('hex').slice(0, 12);
+for (const file of publicFiles) {
+  if (file.endsWith('.html')) {
+    const html = fs.readFileSync(path.join(source, file), 'utf8').replace('src="app.js"', `src="app.js?v=${appVersion}"`);
+    fs.writeFileSync(path.join(output, file), html);
+  } else fs.copyFileSync(path.join(source, file), path.join(output, file));
+}
 const context = {window: {}};
 vm.runInNewContext(fs.readFileSync(path.join(source, 'config.js'), 'utf8'), context);
 const settings = JSON.parse(JSON.stringify(context.window.SITE));
