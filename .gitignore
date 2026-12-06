@@ -1,0 +1,8 @@
+**/data/
+**/node_modules/
+**/assets/uploads/*
+!**/assets/uploads/.gitkeep
+*.log
+.env
+.env.*
+!.env.example

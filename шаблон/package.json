@@ -1,0 +1,8 @@
+{
+  "name": "tochka-autoservice-template",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Сайт автосервиса с админ-панелью и Telegram",
+  "scripts": { "start": "node server.cjs", "test": "node --test tests/*.test.cjs && node check.cjs" },
+  "engines": { "node": ">=20" }
+}
