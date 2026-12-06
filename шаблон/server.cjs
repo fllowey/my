@@ -106,7 +106,7 @@ function createApplication(options={}){
         const script='window.SITE = '+JSON.stringify(settings).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+';';res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(req.method==='HEAD'?'':script);
       }
       let filePath=pathname==='/'?'index.html':pathname.replace(/^\//,'');if(filePath==='admin'||filePath==='admin/')filePath='admin.html';
-      const allowedFiles=new Set(['index.html','services.html','service.html','works.html','contacts.html','admin.html','styles.css','app.js','admin.css','admin.js']);
+      const allowedFiles=new Set(['index.html','services.html','service.html','works.html','contacts.html','admin.html','styles.css','app.js','contact-validation.js','admin.css','admin.js']);
       if(!allowedFiles.has(filePath)&&!/^assets\/[a-zA-Z0-9_./-]+$/.test(filePath))throw new AppError(404,'Страница не найдена.');
       const full=path.resolve(ROOT,filePath);if(!full.startsWith(ROOT+path.sep)||filePath.split('/').some(s=>s.startsWith('.')))throw new AppError(404,'Страница не найдена.');
       let buffer;try{buffer=await fs.readFile(full);}catch{throw new AppError(404,'Файл не найден.');}

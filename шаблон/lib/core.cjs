@@ -1,4 +1,5 @@
 const crypto=require('node:crypto');
+const {validate:validateContact}=require('../contact-validation.js');
 class AppError extends Error{constructor(status,message){super(message);this.status=status;}}
 const fail=(message)=>{throw new AppError(400,message);};
 function text(value,name,max=500,required=false){
@@ -56,9 +57,10 @@ function estimate(settings,ids=[],classId='car',materials=false){
 function lead(input,settings){
   if(!input||typeof input!=='object')fail('Некорректная заявка.');
   const method=['phone','telegram','email'].includes(input.method)?input.method:fail('Выберите способ связи.');
-  const contact=text(input.contact,'Контакт',150,true);
-  const valid=method==='phone'?/^\+?[\d\s()\-]+$/.test(contact)&&contact.replace(/\D/g,'').length>=10&&contact.replace(/\D/g,'').length<=15:method==='email'?/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact):/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/.test(contact)||/^\+?\d{10,15}$/.test(contact);
-  if(!valid)fail('Проверьте контакт для обратной связи.');if(input.consent!==true)fail('Подтвердите согласие на обработку обращения.');
+  const checkedContact=validateContact(method,text(input.contact,'Контакт',254,true));
+  if(!checkedContact.valid)fail(checkedContact.message);
+  const contact=checkedContact.normalized;
+  if(input.consent!==true)fail('Подтвердите согласие на обработку обращения.');
   const jobIds=Array.isArray(input.jobIds)?input.jobIds.filter(x=>typeof x==='string').slice(0,150):[];
   return {id:crypto.randomUUID(),createdAt:new Date().toISOString(),status:'new',car:text(input.car||'','Автомобиль',200),message:text(input.message||'','Задача',2000),method,contact,consent:true,quote:estimate(settings,jobIds,input.classId,input.materials===true),delivery:'pending'};
 }

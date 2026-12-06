@@ -47,7 +47,7 @@ test('Админ-панель, сохранение настроек и серв
     assert.equal((await fetch(base+'/api/admin/upload',{method:'POST',headers,body:'<svg onload="alert(1)"></svg>'})).status,400);
     const image=await fs.readFile(path.join(__dirname,'..','assets','hero.webp'));const uploaded=await fetch(base+'/api/admin/upload',{method:'POST',headers:{...headers,'Content-Type':'image/webp'},body:image});assert.equal(uploaded.status,201);const data=await uploaded.json();assert.match(data.url,/^assets\/uploads\/[a-f0-9-]+\.webp$/);assert.equal((await fs.stat(path.join(dir,'uploads',path.basename(data.url)))).size,image.length);
   });
-  const request={car:'Тестовый автомобиль',message:'Тестовая заявка',contact:'+7 000 000-00-00',method:'phone',consent:true,jobIds:['oil','filters'],classId:'suv',materials:false,quote:{low:1}};let leadId;
+  const request={car:'Тестовый автомобиль',message:'Тестовая заявка',contact:'+7 916 234-56-78',method:'phone',consent:true,jobIds:['oil','filters'],classId:'suv',materials:false,quote:{low:1}};let leadId;
   await t.test('Демо не принимает заявки, рабочая форма проверяет согласие и пересчитывает цену',async()=>{
     assert.equal((await req('/api/leads','POST',request)).status,409);settings.demo=false;settings.bookingEnabled=true;assert.equal((await req('/api/admin/settings','PUT',settings)).status,200);
     assert.equal((await req('/api/leads','POST',{...request,consent:false})).status,400);

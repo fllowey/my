@@ -7,11 +7,13 @@ const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'шаблон');
 const output = path.join(root, 'docs');
 fs.mkdirSync(path.join(output, 'assets'), {recursive: true});
-const publicFiles = ['index.html', 'services.html', 'service.html', 'works.html', 'contacts.html', 'styles.css', 'app.js', 'admin.css', 'assets/favicon.svg'];
-const appVersion = crypto.createHash('sha256').update(fs.readFileSync(path.join(source, 'app.js'))).digest('hex').slice(0, 12);
+const publicFiles = ['index.html', 'services.html', 'service.html', 'works.html', 'contacts.html', 'styles.css', 'app.js', 'contact-validation.js', 'admin.css', 'assets/favicon.svg'];
+const versionedAssets = ['app.js', 'contact-validation.js', 'config.js', 'styles.css'];
+const assetVersions = Object.fromEntries(versionedAssets.map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(source, file))).digest('hex').slice(0, 12)]));
 for (const file of publicFiles) {
   if (file.endsWith('.html')) {
-    const html = fs.readFileSync(path.join(source, file), 'utf8').replace('src="app.js"', `src="app.js?v=${appVersion}"`);
+    let html = fs.readFileSync(path.join(source, file), 'utf8');
+    for (const asset of versionedAssets) html = html.replace(`="${asset}"`, `="${asset}?v=${assetVersions[asset]}"`);
     fs.writeFileSync(path.join(output, file), html);
   } else fs.copyFileSync(path.join(source, file), path.join(output, file));
 }

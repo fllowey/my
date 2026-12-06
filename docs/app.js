@@ -47,13 +47,13 @@
     return `<svg class="icon ${cls}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.car}</svg>`;
   };
   const page = document.body.dataset.page;
-  const pageTitles={home:site.heroTitle,services:"Услуги",service:"Услуга",works:"Примеры работ",contacts:"Контакты"};
-  document.title=(pageTitles[page]||site.tagline)+" — "+site.name;
+  const pageTitles={services:"Услуги",service:"Услуга",works:"Примеры работ",contacts:"Контакты"};
+  document.title=page==='home'?site.name+' — автосервис':(pageTitles[page]||'Автосервис')+' — '+site.name;
   const calcHref = page === 'home' ? '#calculator' : 'index.html#calculator';
   const logo = `<a class="brand" href="index.html" aria-label="${esc(site.name)} — главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(site.name)}<small>АВТОСЕРВИС</small></span></a>`;
   document.getElementById('site-header').innerHTML = `
     <a class="skip-link" href="#main">Перейти к содержимому</a>
-    ${site.demo?'<div class="demo-strip"><span>ДЕМОНСТРАЦИОННЫЙ САЙТ</span><span>Пример вашего будущего автосервиса</span></div>':''}
+    ${site.demo?'<div class="demo-strip"><span>ДЕМОНСТРАЦИОННЫЙ САЙТ</span><span>Пример вашего будущего автосервиса</span><a class="demo-panel-link" href="admin.html">Демо-панель</a></div>':''}
     <header class="header"><div class="container header-inner">${logo}
       <nav class="desktop-nav" aria-label="Основная навигация"><a href="services.html" ${page==='services'||page==='service'?'aria-current="page"':''}>Услуги</a><a href="${calcHref}">Калькулятор</a><a href="works.html" ${page==='works'?'aria-current="page"':''}>Наш подход и работы</a><a href="contacts.html" ${page==='contacts'?'aria-current="page"':''}>Контакты</a></nav>
       <div class="header-actions"><span class="header-city">${icon('pin')} ${esc(site.city)}</span><button class="button button-small button-light" data-book>Записаться</button><button class="menu-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span></button></div>
@@ -181,12 +181,44 @@
     document.getElementById('contact-error').insertAdjacentHTML('beforebegin','<label class="booking-consent"><input type="checkbox" name="consent"><span>Согласен на обработку контакта для ответа на обращение. <button type="button" class="inline-policy" data-privacy>Подробнее</button></span></label>');
     document.querySelector('.contact-demo-panel>.section-footnote')?.replaceChildren(document.createTextNode('Используем контакт только для ответа и согласования обслуживания.'));
   }
-  function setContactMethod(method){const input=form.elements.contact;const states={phone:['Телефон','+7 (___) ___-__-__','tel','tel'],telegram:['Telegram','@username','text','off'],email:['Электронная почта','name@example.ru','email','email']};const s=states[method];document.getElementById('contact-label').textContent=s[0];input.placeholder=s[1];input.inputMode=s[2];input.autocomplete=s[3];input.value='';input.removeAttribute('aria-invalid');document.getElementById('contact-error').hidden=true;}
+  const contactInput=form.elements.contact,error=document.getElementById('contact-error');
+  error.insertAdjacentHTML('beforebegin','<div class="contact-feedback"><p id="contact-hint" class="contact-hint" role="status" aria-live="polite"></p><button type="button" class="contact-suggestion" id="contact-suggestion" hidden></button></div>');
+  const contactHint=document.getElementById('contact-hint'),suggestionButton=document.getElementById('contact-suggestion');
+  contactInput.setAttribute('aria-describedby','contact-hint contact-error');
+  contactInput.spellcheck=false;contactInput.setAttribute('autocapitalize','none');
+  let contactTouched=false,lastContactValue='';
+  const contactHelp={phone:'Начните с +7, 8 или 10 цифр номера. Для другой страны — + и код.',email:'Например, name@mail.ru. Можно вставить адрес целиком.',telegram:'Укажите @username или телефон с кодом страны.'};
+  function checkContact(showError=false){
+    const result=window.ContactValidation.validate(form.elements.method.value,contactInput.value);
+    const showInvalid=showError&&!result.valid;
+    error.hidden=!showInvalid;if(showInvalid)error.textContent=result.message;
+    contactInput.setAttribute('aria-invalid',String(showInvalid));
+    contactInput.classList.toggle('contact-valid',result.valid&&!result.suggestion);
+    contactHint.textContent=contactInput.value.trim()?result.message:contactHelp[form.elements.method.value];
+    contactHint.classList.toggle('is-valid',result.valid&&!result.suggestion);
+    contactHint.classList.toggle('is-suggestion',Boolean(result.suggestion));
+    suggestionButton.hidden=!result.suggestion;
+    suggestionButton.textContent=result.suggestion?'Исправить на '+result.suggestion:'';
+    suggestionButton.dataset.suggestion=result.suggestion||'';
+    return result;
+  }
+  function setContactMethod(method){const input=form.elements.contact;const states={phone:['Телефон','+7 (___) ___-__-__','tel','tel'],telegram:['Telegram','@username','text','off'],email:['Электронная почта','name@example.ru','email','email']};const s=states[method];document.getElementById('contact-label').textContent=s[0];input.placeholder=s[1];input.inputMode=s[2];input.autocomplete=s[3];input.maxLength=method==='email'?254:method==='phone'?40:50;input.value='';contactTouched=false;lastContactValue='';checkContact();}
   form.elements.method.addEventListener('change',e=>setContactMethod(e.target.value));
-  form.addEventListener('submit',async e=>{e.preventDefault();const input=form.elements.contact,value=input.value.trim(),method=form.elements.method.value;
-    const valid=method==='phone'?/^\+?[\d\s()\-]+$/.test(value)&&value.replace(/\D/g,'').length>=10&&value.replace(/\D/g,'').length<=15:method==='email'?/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value):/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/.test(value)||/^\+?\d{10,15}$/.test(value);
-    if(!valid){const error=document.getElementById('contact-error');error.textContent=method==='phone'?'Укажите телефон из 10–15 цифр. Можно использовать тестовый номер.':method==='email'?'Укажите адрес почты в формате name@example.ru.':'Укажите Telegram, например @username, или номер из 10–15 цифр.';error.hidden=false;input.setAttribute('aria-invalid','true');input.focus();return;}
-    const error=document.getElementById('contact-error');error.hidden=true;input.removeAttribute('aria-invalid');
+  contactInput.addEventListener('input',event=>{
+    if(event.isComposing)return;
+    if(form.elements.method.value==='phone'&&contactInput.selectionStart===contactInput.value.length){
+      let raw=contactInput.value;
+      if(event.inputType==='deleteContentBackward'&&raw.length<lastContactValue.length&&raw.replace(/\D/g,'').length===lastContactValue.replace(/\D/g,'').length)raw=raw.replace(/\d\D*$/,'');
+      contactInput.value=window.ContactValidation.formatPhone(raw);
+    }
+    lastContactValue=contactInput.value;checkContact(contactTouched);
+  });
+  contactInput.addEventListener('blur',()=>{contactTouched=true;if(form.elements.method.value==='phone')contactInput.value=window.ContactValidation.formatPhone(contactInput.value);else contactInput.value=contactInput.value.trim();lastContactValue=contactInput.value;checkContact(true);});
+  suggestionButton.addEventListener('click',()=>{contactInput.value=suggestionButton.dataset.suggestion;checkContact();contactInput.focus();});
+  setContactMethod('phone');
+  form.addEventListener('submit',async e=>{e.preventDefault();contactTouched=true;const input=form.elements.contact,method=form.elements.method.value,result=checkContact(true);
+    if(!result.valid){input.focus();return;}
+    const value=result.normalized;
     if(liveBooking){
       if(!form.elements.consent.checked){error.textContent='Подтвердите согласие на обработку обращения.';error.hidden=false;form.elements.consent.focus();return;}
       const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Отправляем…';
