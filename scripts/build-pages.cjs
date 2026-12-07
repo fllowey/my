@@ -21,7 +21,7 @@ const context = {window: {}};
 vm.runInNewContext(fs.readFileSync(path.join(source, 'config.js'), 'utf8'), context);
 const settings = JSON.parse(JSON.stringify(context.window.SITE));
 settings.demo = true;
-settings.bookingEnabled = false;
+settings.bookingEnabled = false; // GitHub Pages does not run the Telegram backend.
 for (const field of ['heroPhoto', 'workshopPhoto']) settings[field] = '';
 for (const work of settings.works || []) work.photo = '';
 fs.writeFileSync(path.join(output, 'config.js'), 'window.SITE = ' + JSON.stringify(settings, null, 2).replace(/</g, '\\u003c') + ';\n');

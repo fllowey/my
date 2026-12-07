@@ -14,7 +14,8 @@
   if (typeof document === 'undefined') return;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const esc = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const liveBooking=!site.demo&&site.bookingEnabled&&location.protocol!=='file:';
+  const liveBooking=site.bookingEnabled&&location.protocol!=='file:';
+  const demoBooking=liveBooking&&site.demo;
   const safePhoto=value=>{if(typeof value!=='string')return '';if(/^assets\/uploads\/[a-f0-9-]+\.(?:png|jpe?g|webp)$/.test(value))return value;try{const u=new URL(value);return u.protocol==='https:'?u.href:'';}catch{return '';}};
   function photo(value,label,kind=''){
     const url=safePhoto(value);
@@ -87,7 +88,7 @@
     if(!questions.length)return "";
     return `<section class="section faq-section"><div class="container faq-layout"><div><p class="eyebrow">ПОЛЕЗНО ЗНАТЬ</p><h2>Остались<br>вопросы?</h2><p class="section-description">Несколько ответов<br>перед первым обращением.</p><button class="button button-outline" data-book>Задать свой вопрос</button></div><div class="faq-list">${questions.map(f=>`<details class="faq-item"><summary>${esc(f.question)}<span class="faq-plus" aria-hidden="true">+</span></summary><p>${esc(f.answer)}</p></details>`).join("")}</div></div></section>`;
   }
-  function contactCTA() {return `<section class="section cta-section"><div class="container"><div class="cta-panel"><div><p class="eyebrow">ВАШ АВТОМОБИЛЬ. ВАШИ ПЛАНЫ.</p><h2>${esc(site.ctaTitle)}</h2><p>${esc(site.ctaText)}</p></div><div class="cta-actions"><button class="button button-dark" data-book>Обсудить ремонт</button><span>${liveBooking?"Оставьте контакт для обратной связи":"Форма работает в демонстрационном режиме"}</span></div><div class="cta-rings" aria-hidden="true"></div></div></div></section>`;}
+  function contactCTA() {return `<section class="section cta-section"><div class="container"><div class="cta-panel"><div><p class="eyebrow">ВАШ АВТОМОБИЛЬ. ВАШИ ПЛАНЫ.</p><h2>${esc(site.ctaTitle)}</h2><p>${esc(site.ctaText)}</p></div><div class="cta-actions"><button class="button button-dark" data-book>Обсудить ремонт</button><span>${demoBooking?"Тестовая заявка отправится в Telegram":liveBooking?"Оставьте контакт для обратной связи":"Форма работает в демонстрационном режиме"}</span></div><div class="cta-rings" aria-hidden="true"></div></div></div></section>`;}
   const breadcrumb = label=>`<div class="breadcrumbs"><a href="index.html">Главная</a><span>/</span><span>${label}</span></div>`;
   const main=document.getElementById('main');
   if(page==='home') {
@@ -168,18 +169,19 @@
       openDialog(document.getElementById('booking-dialog'),book);return;
     }
     const work=e.target.closest('[data-work]');if(work){const w=site.works.find(w=>w.id===work.dataset.work);document.getElementById('content-body').innerHTML=`${w.demo!==false?"<span class=\"outline-badge\">Демонстрационный пример</span>":""}<div class="modal-art">${photo(w.photo,w.car)}</div><p class="eyebrow">${esc(w.car)}</p><h2 id="content-title">${esc(w.title)}</h2><p>${esc(w.text)}</p><ul class="clean-list">${w.tasks.map(t=>`<li>${icon('check')}<span>${esc(t)}</span></li>`).join('')}</ul><p class="form-note">${w.demo!==false?"Это иллюстративный сценарий оформления работы.":"Состав работ зависит от конкретного автомобиля и согласуется отдельно."}</p>`;openDialog(document.getElementById('content-dialog'),work);return;}
-    const privacy=e.target.closest('[data-privacy]');if(privacy){document.getElementById('content-body').innerHTML=liveBooking?`<p class="eyebrow">ОБРАБОТКА ОБРАЩЕНИЯ</p><h2 id="content-title">Чтобы ответить<br>на вашу задачу.</h2><p>${esc(site.privacyText)}</p><p>Получатель обращения: ${esc(site.name)}. Контакт сервиса: ${esc(site.phone)}.</p>`:'<p class="eyebrow">ДЕМОНСТРАЦИОННЫЙ РЕЖИМ</p><h2 id="content-title">Ваши данные<br>остаются у вас.</h2><p>Форма в этой версии не отправляет данные на сервер, не сохраняет их в хранилище браузера и не создаёт запись. Введённые значения очищаются после закрытия формы.</p>';openDialog(document.getElementById('content-dialog'),privacy);}
+    const privacy=e.target.closest('[data-privacy]');if(privacy){document.getElementById('content-body').innerHTML=demoBooking?`<p class="eyebrow">ТЕСТОВАЯ ЗАЯВКА</p><h2 id="content-title">Проверка отправки<br>в Telegram.</h2><p>Введённые автомобиль, задача, контакт и состав расчёта сохраняются на сервере и передаются владельцу этого демо в подключённый Telegram-чат. Используйте тестовые данные. Заявка получает метку «ДЕМО» и не создаёт запись на обслуживание.</p>`:liveBooking?`<p class="eyebrow">ОБРАБОТКА ОБРАЩЕНИЯ</p><h2 id="content-title">Чтобы ответить<br>на вашу задачу.</h2><p>${esc(site.privacyText)}</p><p>Получатель обращения: ${esc(site.name)}. Контакт сервиса: ${esc(site.phone)}.</p>`:'<p class="eyebrow">ДЕМОНСТРАЦИОННЫЙ РЕЖИМ</p><h2 id="content-title">Ваши данные<br>остаются у вас.</h2><p>Форма в этой версии не отправляет данные на сервер, не сохраняет их в хранилище браузера и не создаёт запись. Введённые значения очищаются после закрытия формы.</p>';openDialog(document.getElementById('content-dialog'),privacy);}
   });
   const form=document.getElementById('booking-form');
   form.elements.car.maxLength=200;form.elements.message.maxLength=2000;form.elements.contact.maxLength=150;
   form.insertAdjacentHTML('afterbegin','<label class="form-honeypot" aria-hidden="true">Сайт<input name="website" tabindex="-1" autocomplete="off"></label>');
   if(liveBooking){
-    document.querySelector('.booking-body>.outline-badge').textContent='Обращение в сервис';
-    document.querySelector('.booking-body>.dialog-description').textContent='Расскажите об автомобиле и задаче. Оставьте удобный контакт для ответа.';
-    form.querySelector('button[type="submit"]').textContent='Отправить заявку';
-    form.querySelector('.form-note').textContent='Запись и время визита подтвердит сотрудник сервиса после связи с вами.';
+    document.querySelector('.booking-body>.outline-badge').textContent=demoBooking?'Тестовая заявка в Telegram':'Обращение в сервис';
+    document.querySelector('.booking-body>.dialog-description').textContent=demoBooking?'Проверьте, как работает отправка: заявка сохранится в панели и будет передана владельцу демо в Telegram.':'Расскажите об автомобиле и задаче. Оставьте удобный контакт для ответа.';
+    form.querySelector('button[type="submit"]').textContent=demoBooking?'Отправить тестовую заявку':'Отправить заявку';
+    form.querySelector('.form-note').textContent=demoBooking?'Это настоящая отправка данных владельцу демо. Используйте тестовые данные: запись на обслуживание не создаётся.':'Запись и время визита подтвердит сотрудник сервиса после связи с вами.';
     document.getElementById('contact-error').insertAdjacentHTML('beforebegin','<label class="booking-consent"><input type="checkbox" name="consent"><span>Согласен на обработку контакта для ответа на обращение. <button type="button" class="inline-policy" data-privacy>Подробнее</button></span></label>');
-    document.querySelector('.contact-demo-panel>.section-footnote')?.replaceChildren(document.createTextNode('Используем контакт только для ответа и согласования обслуживания.'));
+    if(demoBooking)form.querySelector('.booking-consent>span').firstChild.textContent='Согласен на сохранение тестовой заявки и передачу введённых данных владельцу демо в Telegram. ';
+    document.querySelector('.contact-demo-panel>.section-footnote')?.replaceChildren(document.createTextNode(demoBooking?'Тестовая заявка сохраняется в панели и отправляется владельцу демо в Telegram.':'Используем контакт только для ответа и согласования обслуживания.'));
   }
   const contactInput=form.elements.contact,error=document.getElementById('contact-error');
   error.insertAdjacentHTML('beforebegin','<div class="contact-feedback"><p id="contact-hint" class="contact-hint" role="status" aria-live="polite"></p><button type="button" class="contact-suggestion" id="contact-suggestion" hidden></button></div>');
@@ -226,11 +228,11 @@
         const quoteIncluded=form.dataset.withQuote==='true';
         const response=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({car:form.elements.car.value,message:form.elements.message.value,contact:value,method,consent:true,website:form.elements.website.value,jobIds:quoteIncluded?[...selected]:[],classId,materials})});
         const result=await response.json();if(!response.ok||!result.received)throw new Error(result.message||'Не удалось отправить обращение.');
-        document.querySelector('.booking-success .eyebrow').textContent='ОБРАЩЕНИЕ ПРИНЯТО';
-        document.querySelector('.booking-success h2').textContent='Спасибо за обращение.';
-        document.querySelector('.booking-success>p:not(.eyebrow)').textContent='Заявка сохранена. Сотрудник сервиса свяжется с вами по указанному контакту для уточнения задачи и времени визита.';
+        document.querySelector('.booking-success .eyebrow').textContent=demoBooking?'ТЕСТОВАЯ ЗАЯВКА ПРИНЯТА':'ОБРАЩЕНИЕ ПРИНЯТО';
+        document.querySelector('.booking-success h2').textContent=demoBooking?(result.telegramDelivered?'Тест отправлен в Telegram.':'Тест сохранён в панели.'):'Спасибо за обращение.';
+        document.querySelector('.booking-success>p:not(.eyebrow)').textContent=demoBooking?(result.telegramDelivered?'Владелец демо получил сообщение с меткой «ДЕМО». Это проверка формы, запись на обслуживание не создана.':'Доставить сообщение в Telegram пока не удалось. Заявка сохранена со статусом ошибки; владелец может повторить отправку из панели.'):'Заявка сохранена. Сотрудник сервиса свяжется с вами по указанному контакту для уточнения задачи и времени визита.';
       }catch(problem){error.textContent=problem.message||'Нет соединения с сервером. Повторите или свяжитесь с сервисом по телефону.';error.hidden=false;return;}
-      finally{submit.disabled=false;submit.textContent='Отправить заявку';}
+      finally{submit.disabled=false;submit.textContent=demoBooking?'Отправить тестовую заявку':'Отправить заявку';}
     }
     form.reset();document.querySelector('.booking-body').hidden=true;document.querySelector('.booking-success').hidden=false;document.querySelector('.booking-success button').focus();
   });

@@ -62,7 +62,7 @@ function lead(input,settings){
   const contact=checkedContact.normalized;
   if(input.consent!==true)fail('Подтвердите согласие на обработку обращения.');
   const jobIds=Array.isArray(input.jobIds)?input.jobIds.filter(x=>typeof x==='string').slice(0,150):[];
-  return {id:crypto.randomUUID(),createdAt:new Date().toISOString(),status:'new',car:text(input.car||'','Автомобиль',200),message:text(input.message||'','Задача',2000),method,contact,consent:true,quote:estimate(settings,jobIds,input.classId,input.materials===true),delivery:'pending'};
+  return {id:crypto.randomUUID(),createdAt:new Date().toISOString(),status:'new',demo:settings.demo===true,car:text(input.car||'','Автомобиль',200),message:text(input.message||'','Задача',2000),method,contact,consent:true,quote:estimate(settings,jobIds,input.classId,input.materials===true),delivery:'pending'};
 }
 function hashPassword(password){if(typeof password!=='string'||password.length<12||password.length>256)fail('Пароль должен содержать от 12 до 256 символов.');const salt=crypto.randomBytes(16).toString('hex');return {salt,hash:crypto.scryptSync(password,salt,64).toString('hex')};}
 function checkPassword(password,record){if(typeof password!=='string'||password.length>256||!record)return false;const hash=crypto.scryptSync(password,record.salt,64);const expected=Buffer.from(record.hash,'hex');return hash.length===expected.length&&crypto.timingSafeEqual(hash,expected);}

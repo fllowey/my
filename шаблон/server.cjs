@@ -35,7 +35,7 @@ function createApplication(options={}){
   const integrationStatus=()=>({configured:Boolean(integration.token&&integration.chatId),chatId:integration.chatId,username:integration.username});
   async function deliver(item){
     if(!integration.token||!integration.chatId){item.delivery='not_configured';await write('leads',leads);return false;}
-    const q=item.quote;const message=[`Новая заявка — ${settings.name}`,`Номер: ${item.id.slice(0,8)}`,`Автомобиль: ${item.car||'Не указан'}`,`Задача: ${item.message||'Не описана'}`,`Связь (${item.method}): ${item.contact}`,q.jobs.length?`Работы: ${q.jobs.map(j=>j.name).join(', ')}`:'',q.jobs.length?`Расчёт: ${q.low.toLocaleString('ru-RU')}–${q.high.toLocaleString('ru-RU')} ₽ (${q.vehicle})`:'',`Время: ${new Date(item.createdAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК`].filter(Boolean).join('\n').slice(0,4000);
+    const q=item.quote;const message=[`${item.demo?'ДЕМО · Тестовая заявка':'Новая заявка'} — ${settings.name}`,item.demo?'Проверка формы. Это не запись на обслуживание.':'',`Номер: ${item.id.slice(0,8)}`,`Автомобиль: ${item.car||'Не указан'}`,`Задача: ${item.message||'Не описана'}`,`Связь (${item.method}): ${item.contact}`,q.jobs.length?`Работы: ${q.jobs.map(j=>j.name).join(', ')}`:'',q.jobs.length?`Расчёт: ${q.low.toLocaleString('ru-RU')}–${q.high.toLocaleString('ru-RU')} ₽ (${q.vehicle})`:'',`Время: ${new Date(item.createdAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК`].filter(Boolean).join('\n').slice(0,4000);
     try{await telegram('sendMessage',{chat_id:integration.chatId,text:message});item.delivery='sent';item.deliveredAt=new Date().toISOString();await write('leads',leads);return true;}catch{item.delivery='failed';await write('leads',leads);return false;}
   }
   const handler=async(req,res)=>{
@@ -100,7 +100,8 @@ function createApplication(options={}){
       if(req.method==='POST'&&pathname==='/api/leads'){
         origin(req);limited('lead:'+ip,5,10*60000);const input=await body(req,16000);
         if(input.website)throw new AppError(400,'Не удалось принять обращение.');
-        if(settings.demo||!settings.bookingEnabled)throw new AppError(409,'Сейчас форма работает в демонстрационном режиме.');
+        if(!settings.bookingEnabled)throw new AppError(409,'Отправка заявок сейчас отключена.');
+        if(settings.demo&&!integrationStatus().configured)throw new AppError(503,'Для тестовых заявок сначала подключите Telegram в админ-панели.');
         const item=lead(input,settings);leads.push(item);await write('leads',leads);const sent=await deliver(item);return json(res,201,{received:true,id:item.id,telegramDelivered:sent});
       }
       if(pathname.startsWith('/api/'))throw new AppError(404,'Метод не найден.');
