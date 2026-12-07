@@ -4,9 +4,13 @@ const path=require('node:path');
 const vm=require('node:vm');
 const crypto=require('node:crypto');
 const {AppError,validateSettings,lead,hashPassword,checkPassword,text}=require('./lib/core.cjs');
+const {resolveRuntime}=require('./lib/runtime.cjs');
 const ROOT=__dirname;
 function createApplication(options={}){
-  const dataDir=options.dataDir||process.env.DATA_DIR||path.join(ROOT,'data');const sessions=new Map(),limits=new Map();let queue=Promise.resolve();
+  const env=options.env||process.env;
+  const runtime=resolveRuntime({...env,PUBLIC_ORIGIN:options.publicOrigin||env.PUBLIC_ORIGIN});
+  const publicOrigin=runtime.publicOrigin;
+  const dataDir=options.dataDir||env.DATA_DIR||path.join(ROOT,'data');const sessions=new Map(),limits=new Map();let queue=Promise.resolve();
   const fetcher=options.fetch||global.fetch;let settings,credentials=null,integration={token:'',chatId:'',username:''},leads=[];
   const ready=(async()=>{
     await fs.mkdir(dataDir,{recursive:true,mode:0o700});
@@ -20,9 +24,9 @@ function createApplication(options={}){
   async function body(req,max=2000000,raw=false){const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>max)throw new AppError(413,'Файл или запрос слишком большой.');chunks.push(chunk);}const buffer=Buffer.concat(chunks);if(raw)return buffer;try{return JSON.parse(buffer.toString('utf8'));}catch{throw new AppError(400,'Некорректный JSON.');}}
   function session(req){const match=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('tochka_session='));const token=match?.slice(15);const item=sessions.get(token);if(!item)return null;if(item.expires<Date.now()){sessions.delete(token);return null;}return {token,...item};}
   function auth(req){const s=session(req);if(!s)throw new AppError(401,'Войдите в админ-панель.');return s;}
-  function origin(req){const supplied=req.headers.origin;const expected=options.publicOrigin||process.env.PUBLIC_ORIGIN||`http://${req.headers.host}`;if(supplied!==expected||req.headers['sec-fetch-site']==='cross-site')throw new AppError(403,'Запрос с другого сайта отклонён.');}
+  function origin(req){const supplied=req.headers.origin;const expected=publicOrigin||`http://${req.headers.host}`;if(supplied!==expected||req.headers['sec-fetch-site']==='cross-site')throw new AppError(403,'Запрос с другого сайта отклонён.');}
   function csrf(req){origin(req);const s=auth(req);if(req.headers['x-csrf-token']!==s.csrf)throw new AppError(403,'Обновите страницу и повторите действие.');return s;}
-  function issue(res){const token=crypto.randomBytes(32).toString('hex'),csrf=crypto.randomBytes(24).toString('hex');sessions.set(token,{csrf,expires:Date.now()+8*3600000});res.setHeader('Set-Cookie',`tochka_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${process.env.COOKIE_SECURE==='true'?'; Secure':''}`);return csrf;}
+  function issue(res){const token=crypto.randomBytes(32).toString('hex'),csrf=crypto.randomBytes(24).toString('hex');sessions.set(token,{csrf,expires:Date.now()+8*3600000});res.setHeader('Set-Cookie',`tochka_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${runtime.cookieSecure?'; Secure':''}`);return csrf;}
   async function telegram(method,payload,config=integration){
     let response,result;
     try{response=await fetcher(`https://api.telegram.org/bot${config.token}/${method}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});result=await response.json();}catch{throw new AppError(502,'Telegram не ответил. Проверьте соединение и повторите.');}
@@ -39,15 +43,15 @@ function createApplication(options={}){
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-src https://yandex.ru https://yandex.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
     try{
       await ready;
-      const actualHost=req.headers.host||'';const allowed=options.publicOrigin||process.env.PUBLIC_ORIGIN;
+      const actualHost=req.headers.host||'';const allowed=publicOrigin;
       if(!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(actualHost)&&(!allowed||new URL(allowed).host!==actualHost))throw new AppError(421,'Недопустимый адрес сайта. Настройте PUBLIC_ORIGIN.');
       const url=new URL(req.url,'http://localhost');const pathname=decodeURIComponent(url.pathname);const ip=req.socket.remoteAddress||'unknown';
       if(req.method==='GET'&&pathname==='/api/site')return json(res,200,{settings,telegramReady:integrationStatus().configured});
       if(req.method==='GET'&&pathname==='/api/admin/session'){const s=session(req);return json(res,200,{authenticated:Boolean(s),setupRequired:!credentials,csrf:s?.csrf||null});}
       if(req.method==='POST'&&pathname==='/api/admin/setup'){
         origin(req);limited('setup:'+ip,6,15*60000);if(credentials)throw new AppError(409,'Доступ уже создан. Войдите с паролем.');
-        const input=await body(req,4000);const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(ip);const setupKey=process.env.ADMIN_SETUP_KEY;
-        const visibleHost=new URL(options.publicOrigin||process.env.PUBLIC_ORIGIN||`http://${req.headers.host}`).hostname;
+        const input=await body(req,4000);const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(ip);const setupKey=env.ADMIN_SETUP_KEY;
+        const visibleHost=new URL(publicOrigin||`http://${req.headers.host}`).hostname;
         const localSetup=loopback&&['localhost','127.0.0.1','[::1]','::1'].includes(visibleHost);
         if(!localSetup&&(!setupKey||input.setupKey!==setupKey))throw new AppError(403,'Для первого запуска используйте локальный доступ или ADMIN_SETUP_KEY.');
         if(credentials)throw new AppError(409,'Доступ уже создан.');
@@ -116,5 +120,15 @@ function createApplication(options={}){
   };
   return {handler,ready,server:http.createServer(handler)};
 }
-if(require.main===module){const port=Number(process.env.PORT)||4173,host=process.env.HOST||'127.0.0.1';const app=createApplication();app.ready.then(()=>app.server.listen(port,host,()=>console.log(`Сайт: http://127.0.0.1:${port}\nАдмин-панель: http://127.0.0.1:${port}/admin\nПервый вход: создайте логин и пароль. Остановка: Ctrl+C.`))).catch(()=>{console.error('Не удалось прочитать данные сайта. Проверьте папку data.');process.exitCode=1;});}
+if(require.main===module){
+  try{
+    const {host,port,publicOrigin}=resolveRuntime();
+    const app=createApplication();
+    app.server.on('error',error=>{console.error(`Не удалось запустить сервер: ${error.message}`);process.exitCode=1;});
+    app.ready.then(()=>app.server.listen(port,host,()=>{
+      const address=publicOrigin||`http://${host==='0.0.0.0'?'127.0.0.1':host}:${port}`;
+      console.log(`Прослушивание: ${host}:${port}\nСайт: ${address}\nАдмин-панель: ${address}/admin\nПервый вход: создайте логин и пароль. Остановка: Ctrl+C.`);
+    })).catch(()=>{console.error('Не удалось прочитать данные сайта. Проверьте папку data.');process.exitCode=1;});
+  }catch(error){console.error(error.message);process.exitCode=1;}
+}
 module.exports={createApplication};

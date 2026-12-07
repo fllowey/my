@@ -1,11 +1,19 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const os=require('node:os');const path=require('node:path');
 const {createApplication}=require('../server.cjs');
-test('Первый вход через публичный домен требует ключ даже за локальным прокси',async t=>{
+const http=require('node:http');
+test('Render автоматически принимает свой домен; первый вход за прокси требует ключ',async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tochka-proxy-tests-'));
-  const app=createApplication({dataDir:dir,publicOrigin:'https://panel.example'});await app.ready;
+  const app=createApplication({dataDir:dir,env:{RENDER:'true',PORT:'10000',RENDER_EXTERNAL_URL:'https://panel.example/'}});await app.ready;
   await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{await new Promise(resolve=>app.server.close(resolve));if(!path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep))throw new Error('Unsafe test cleanup');await fs.rm(dir,{recursive:true,force:true});});
-  const response=await fetch('http://127.0.0.1:'+app.server.address().port+'/api/admin/setup',{method:'POST',headers:{Host:'panel.example',Origin:'https://panel.example','Content-Type':'application/json'},body:JSON.stringify({username:'owner',password:'TestPassword-2026!'})});
+  const local='http://127.0.0.1:'+app.server.address().port;
+  const request=(resource,options={})=>new Promise((resolve,reject)=>{const req=http.request(local+resource,{method:options.method||'GET',headers:options.headers},res=>{res.resume();res.on('end',()=>resolve({status:res.statusCode}));});req.on('error',reject);req.end(options.body);});
+  assert.equal((await request('/admin',{headers:{Host:'panel.example'}})).status,200);
+  assert.equal((await request('/api/admin/session',{headers:{Host:'untrusted.example'}})).status,421);
+  const login={method:'POST',headers:{Host:'panel.example',Origin:'https://panel.example','Content-Type':'application/json'},body:JSON.stringify({username:'owner',password:'TestPassword-2026!'})};
+  assert.equal((await request('/api/admin/login',login)).status,401);
+  assert.equal((await request('/api/admin/login',{...login,headers:{...login.headers,Origin:'https://untrusted.example'}})).status,403);
+  const response=await request('/api/admin/setup',{method:'POST',headers:{Host:'panel.example',Origin:'https://panel.example','Content-Type':'application/json'},body:JSON.stringify({username:'owner',password:'TestPassword-2026!'})});
   assert.equal(response.status,403);
   await assert.rejects(fs.access(path.join(dir,'credentials.json')),{code:'ENOENT'});
 });
